@@ -20,13 +20,26 @@ npm run setup
 npm test
 ```
 
-`npm test` は現時点では以下をまとめて実行します。
+`npm test` は以下をまとめて実行します。
 
+- unit test とカバレッジ検査
 - lint
 - typecheck
 - build
 
-まだ unit test は未導入です。
+現在のカバレッジ対象は、副作用のない純粋関数によるドメインロジックです。
+
+- `app/lib/billing.ts`
+- `app/lib/store-credit.ts`
+
+Statements / Branches / Functions / Lines の全指標に 100% のしきい値を設定しています。
+対象ファイルのロジックを追加・変更した際に 1 指標でも 100% を下回ると
+`npm test` は失敗します。HTML レポートを確認する場合は
+`npm run test:coverage` の後に `coverage/index.html` を開きます。
+
+この 100% はリポジトリ全体ではなく、上記の unit test 対象に対する値です。
+Shopify API・DB を扱う `*.server.ts`、route の loader / action、React UI、
+UI extension は、今後 integration test / component test として測定対象を広げます。
 
 ### `npm run setup` が失敗する場合
 
