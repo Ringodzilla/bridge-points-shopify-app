@@ -27,6 +27,7 @@ Shopify アプリ「BridgePoint」専用の作業フォルダです。
 - MVP 仕様: `docs/mvp-spec.md`
 - 技術設計: `docs/technical-design.md`
 - 開発・テスト方針: `docs/testing.md`
+- AI 開発と品質ゲートの原則: `docs/engineering-guardrails.md`
 - Partner Dashboard 入力ドラフト: `docs/partner-dashboard-copy.md`
 - App Store listing 文案: `docs/app-store-listing-copy.md`
 
@@ -49,7 +50,7 @@ Shopify アプリ「BridgePoint」専用の作業フォルダです。
 ```bash
 npm install
 npm run setup
-npm test
+npm run check
 npm run release:precheck
 npm run release:validate-config
 npm run config:link
@@ -57,7 +58,9 @@ npm run dev:bridge
 npm run preview:info
 ```
 
-- `npm test` は `lint + typecheck + build` の静的検証です
+- `npm run check` は `lint + typecheck + unit test / coverage + build` の共通品質ゲートです
+- `npm test` と `npm run verify` も同じ品質ゲートを実行します
+- `npm run ci:local` は共通品質ゲートに Prisma とリリース設定の検査を加えます
 - `npm run release:precheck` は、本番 URL / scope / API version / billing production mode の反映前チェックです
 - `npm run release:validate-config` は Shopify CLI で app config と extensions を schema 検証します
 - 埋め込みアプリとしての確認は `npm run dev:bridge` を使います

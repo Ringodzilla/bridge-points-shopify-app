@@ -1,34 +1,20 @@
-<!--
-  ☝️How to write a good PR title:
-  - Prefix it with [Feature] (if applicable)
-  - Start with a verb, for example: Add, Delete, Improve, Fix…
-  - Give as much context as necessary and as little as possible
-  - Prefix it with [WIP] while it’s a work in progress
--->
+## Why
 
-### WHY are these changes introduced?
+<!-- 解決する要件・問題・Issueを記載してください。 -->
 
-Fixes #0000 <!-- link to issue if one exists -->
+## What
 
-<!--
-  Context about the problem that’s being addressed.
--->
+<!-- 実装方針と、利用者から見た変更を簡潔に記載してください。 -->
 
-### WHAT is this pull request doing?
+## Human / AI review focus
 
-<!--
-  Summary of the changes committed.
-  Before / after screenshots appreciated for UI changes.
--->
+<!-- 自動チェックでは判定できない論点だけを記載してください。該当なしなら「なし」。 -->
 
-### Test this PR
+- 要件との整合性:
+- 設計上のトレードオフ:
+- 影響範囲・エッジケース:
+- 認める必要がある例外:
 
-```bash
-shopify app init --template=https://github.com/Shopify/shopify-app-template-react-router#<your-branch-name>
-```
+## Verification evidence
 
-### Checklist
-
-- [ ] I have made changes to the `README.md` file and other related documentation, if applicable
-- [ ] I have added an entry to `CHANGELOG.md`
-- [ ] I'm aware I need to create a new release when this PR is merged
+<!-- `npm run check` など、実行した検証と手動確認の結果を記載してください。機械判定はCIが強制します。 -->

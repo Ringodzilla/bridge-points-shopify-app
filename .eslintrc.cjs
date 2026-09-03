@@ -76,6 +76,44 @@ module.exports = {
       ],
     },
 
+    // Keep pure domain rules independent from HTTP, persistence, and Shopify APIs.
+    {
+      files: ["app/lib/billing.ts", "app/lib/store-credit.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["**/*.server", "../routes/**", "~/routes/**"],
+                message:
+                  "Pure domain modules must not depend on server or route modules. Move the integration to a *.server.ts adapter.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+
+    // UI extensions are separately bundled and must not reach into the app runtime.
+    {
+      files: ["extensions/**/*.{js,jsx,ts,tsx}"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["**/app/**", "~/app/**"],
+                message:
+                  "Extensions cannot import from the app runtime. Share only package-level, runtime-safe modules.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+
     // Node
     {
       files: [
@@ -91,6 +129,6 @@ module.exports = {
     },
   ],
   globals: {
-    shopify: "readonly"
+    shopify: "readonly",
   },
 };

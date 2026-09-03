@@ -16,6 +16,15 @@ This repository is the BridgePoint Shopify app. Prefer existing app patterns and
 
 - Main config: `shopify.app.bridgepoint.toml`
 - Development command: `npm run dev:bridge`
+- Canonical local quality gate: `npm run check`
 - Release config validation: `npm run release:validate-config`
 - Release environment precheck: `npm run release:precheck`
-- Full static verification: `npm test`
+- Full local CI parity check: `npm run ci:local`
+
+## Engineering Guardrails
+
+- Treat `docs/engineering-guardrails.md` as the source of truth for how development rules are enforced.
+- Do not rely on this file or a prompt alone for a rule that can be decided mechanically. Encode it in ESLint, TypeScript, tests, repository scripts, or CI.
+- Run `npm run check` before handing off code changes. Fix failures instead of describing them as review notes.
+- Keep AI and human review focused on requirements, design, impact, edge cases, and justified exceptions.
+- When the same objective review comment recurs, propose or add an automated guardrail and document it in the guardrail inventory.

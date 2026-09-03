@@ -28,33 +28,22 @@ console.log("");
 
 run("git", ["diff", "--cached", "--check"]);
 
-console.log("Review checklist:");
-console.log("- diff is intentional and scoped");
-console.log("- tests or verification fit the risk");
-console.log("- Shopify config/API changes were validated when applicable");
-console.log("");
+const lintableFiles = git([
+  "diff",
+  "--cached",
+  "--name-only",
+  "--diff-filter=ACMR",
+  "--",
+  "*.js",
+  "*.jsx",
+  "*.ts",
+  "*.tsx",
+])
+  .split("\n")
+  .filter(Boolean);
 
-if (process.env.BRIDGEPOINT_REVIEWED === "1") {
-  console.log("BRIDGEPOINT_REVIEWED=1 set; review acknowledged.");
-  process.exit(0);
+if (lintableFiles.length > 0) {
+  run("npm", ["exec", "--", "eslint", "--no-cache", ...lintableFiles]);
 }
 
-if (!process.stdin.isTTY) {
-  console.error("Set BRIDGEPOINT_REVIEWED=1 to acknowledge review in non-interactive commits.");
-  process.exit(1);
-}
-
-process.stdout.write("Commit前レビューは完了していますか？ [y/N] ");
-
-process.stdin.setEncoding("utf8");
-process.stdin.resume();
-process.stdin.once("data", (answer) => {
-  const accepted = answer.trim().toLowerCase();
-
-  if (accepted === "y" || accepted === "yes") {
-    process.exit(0);
-  }
-
-  console.error("Commit aborted. Review the staged diff, then try again.");
-  process.exit(1);
-});
+console.log("pre-commit checks passed. Semantic review is handled in the PR.");

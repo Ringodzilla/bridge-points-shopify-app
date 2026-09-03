@@ -17,10 +17,12 @@
 ```bash
 npm install
 npm run setup
-npm test
+npm run check
 ```
 
-`npm test` は以下をまとめて実行します。
+`npm run check` はローカル・pre-push・GitHub CI で共有する正本の品質ゲートです。
+`npm test` と `npm run verify` も互換性のため同じゲートを実行します。
+以下をまとめて検査します。
 
 - unit test とカバレッジ検査
 - lint
@@ -34,7 +36,7 @@ npm test
 
 Statements / Branches / Functions / Lines の全指標に 100% のしきい値を設定しています。
 対象ファイルのロジックを追加・変更した際に 1 指標でも 100% を下回ると
-`npm test` は失敗します。HTML レポートを確認する場合は
+`npm run check` は失敗します。HTML レポートを確認する場合は
 `npm run test:coverage` の後に `coverage/index.html` を開きます。
 
 この 100% はリポジトリ全体ではなく、上記の unit test 対象に対する値です。
