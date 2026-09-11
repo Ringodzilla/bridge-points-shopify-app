@@ -48,9 +48,9 @@ ESLint・型・テスト・静的解析・CI のいずれかへ実装します�
 
 現在コード化されているプロジェクト固有ルールには、次が含まれます。
 
-- 純粋な domain module は `*.server.ts` や route module に依存しない
+- 純粋な domain module（`billing.ts`、`store-credit.ts`、`order-paid.ts`）は `*.server.ts` や route module に依存しない
 - UI extension は app runtime を import しない
-- domain logic の指定ファイルは全 coverage 指標 100% を維持する
+- domain logic の上記 3 ファイルは全 coverage 指標 100% を維持する
 - 接続用 secret がない CI でも、local / production の Prisma schema をどちらも構文検証する
 - BridgePoint の Shopify config、scope、API version、release URL を release precheck で検証する
 

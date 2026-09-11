@@ -57,3 +57,25 @@ export function validateManualGrantForm(
 
   return errors;
 }
+
+export type ManualGrantActor = {
+  staffUserId: string;
+  staffEmail: string;
+};
+
+export function requireManualGrantActor(session: {
+  isOnline?: boolean;
+  userId?: bigint | number | null;
+  email?: string | null;
+}): ManualGrantActor {
+  if (!session.isOnline || !session.userId || !session.email?.trim()) {
+    throw new Error(
+      "手動付与を実行するには、Shopify 管理画面のスタッフとしてログインし直してください。",
+    );
+  }
+
+  return {
+    staffUserId: String(session.userId),
+    staffEmail: session.email.trim(),
+  };
+}

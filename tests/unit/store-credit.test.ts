@@ -4,8 +4,40 @@ import {
   DEFAULT_MANUAL_GRANT_FORM,
   MANUAL_GRANT_MAX_AMOUNT,
   buildManualGrantFormValues,
+  requireManualGrantActor,
   validateManualGrantForm,
 } from "../../app/lib/store-credit";
+
+describe("manual grant staff identity", () => {
+  it.each([123, 123n])(
+    "normalizes an online staff identity with user ID %s",
+    (userId) => {
+      expect(
+        requireManualGrantActor({
+          isOnline: true,
+          userId,
+          email: " staff@example.com ",
+        }),
+      ).toEqual({ staffUserId: "123", staffEmail: "staff@example.com" });
+    },
+  );
+
+  it.each([
+    {},
+    { isOnline: false, userId: 123, email: "staff@example.com" },
+    { isOnline: true, email: "staff@example.com" },
+    { isOnline: true, userId: 0, email: "staff@example.com" },
+    { isOnline: true, userId: 123 },
+    { isOnline: true, userId: 123, email: "   " },
+  ])(
+    "rejects sessions without an authenticated staff identity: %j",
+    (session) => {
+      expect(() => requireManualGrantActor(session)).toThrow(
+        "手動付与を実行するには、Shopify 管理画面のスタッフとしてログインし直してください。",
+      );
+    },
+  );
+});
 
 describe("buildManualGrantFormValues", () => {
   it("returns defaults when no overrides are supplied", () => {
@@ -54,9 +86,11 @@ describe("validateManualGrantForm", () => {
   it.each(["not-a-number", "0", "-1"])(
     "rejects a non-positive finite amount: %s",
     (amount) => {
-      expect(validateManualGrantForm({ ...validValues, amount })).toMatchObject({
-        amount: "付与額は 0 より大きい数値で入力してください。",
-      });
+      expect(validateManualGrantForm({ ...validValues, amount })).toMatchObject(
+        {
+          amount: "付与額は 0 より大きい数値で入力してください。",
+        },
+      );
     },
   );
 

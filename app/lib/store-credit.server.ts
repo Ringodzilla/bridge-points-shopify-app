@@ -8,7 +8,21 @@ import {
 import {
   MANUAL_GRANT_DAILY_CUSTOMER_LIMIT,
   MANUAL_GRANT_MAX_AMOUNT,
+  type ManualGrantActor,
 } from "./store-credit";
+import {
+  ORDER_PAID_TRIGGER_TOPIC,
+  ORDER_PAID_GRANT_RULE_VERSION,
+  ORDER_PAID_LOCK_RETENTION_DAYS,
+  buildOrderPaidGrantLockKey,
+  buildOrderPaidRetryWindow,
+  calculateOrderPaidGrantAmount,
+  classifyOrderPaidGrantError,
+  parseGrantLockPayload,
+  type GrantFailureCategory,
+} from "./order-paid";
+
+export { ORDER_PAID_TRIGGER_TOPIC } from "./order-paid";
 
 type AdminGraphqlClient = {
   graphql: (
@@ -44,14 +58,6 @@ type ShopOperationalStatus = {
 };
 
 type CustomerMatch = {
-  id: string;
-  displayName: string | null;
-  defaultEmailAddress: {
-    emailAddress: string | null;
-  } | null;
-};
-
-type CustomerReference = {
   id: string;
   displayName: string | null;
   defaultEmailAddress: {
@@ -147,21 +153,8 @@ type ManualGrantByCustomerIdRequest = Omit<ManualGrantRequest, "customerEmail"> 
   customerId: string;
 };
 
-type ManualGrantActor = {
-  staffUserId: string;
-  staffEmail: string;
-};
-
-export const ORDER_PAID_TRIGGER_TOPIC = "orders/paid";
-const ORDER_PAID_GRANT_RULE_VERSION = "2026-06-v1";
-const ORDER_PAID_LOCK_RETENTION_DAYS = 400;
-const ORDER_PAID_LOCK_PREFIX = "order_paid";
-const ORDER_PAID_RETRY_WINDOW_DAYS = 30;
-const ORDER_PAID_AUTO_RETRY_INTERVAL_HOURS = 24;
 const CUSTOMER_RECENT_HISTORY_PAGE_SIZE = 20;
 const CUSTOMER_RECENT_HISTORY_RETENTION_DAYS = 365;
-
-type GrantFailureCategory = "TEMPORARY" | "PERMANENT" | "UNKNOWN";
 
 function buildExpiryAt(expiresInDays: number) {
   const expiresAt = new Date();
@@ -193,16 +186,6 @@ function normalizePositiveInteger(
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function buildOrderPaidGrantLockKey({
-  orderId,
-  ruleVersion = ORDER_PAID_GRANT_RULE_VERSION,
-}: {
-  orderId: string;
-  ruleVersion?: string;
-}) {
-  return `${ORDER_PAID_LOCK_PREFIX}:${ruleVersion}:${orderId.trim()}`;
-}
-
 function extractGraphqlErrorMessage(json: Record<string, unknown>) {
   const errors = Array.isArray(json.errors) ? json.errors : [];
   const messages = errors
@@ -214,80 +197,6 @@ function extractGraphqlErrorMessage(json: Record<string, unknown>) {
     .filter(Boolean);
 
   return messages[0] ?? "";
-}
-
-function classifyOrderPaidGrantError(message: string): {
-  status: "failed" | "unknown";
-  failureCategory: GrantFailureCategory;
-} {
-  const normalized = message.toLowerCase();
-
-  if (
-    normalized.includes("timeout") ||
-    normalized.includes("timed out") ||
-    normalized.includes("network") ||
-    normalized.includes("fetch failed") ||
-    normalized.includes("econnreset") ||
-    normalized.includes("ehostunreach") ||
-    normalized.includes("503") ||
-    normalized.includes("502") ||
-    normalized.includes("500")
-  ) {
-    return {
-      status: "failed",
-      failureCategory: "TEMPORARY",
-    };
-  }
-
-  if (
-    normalized.includes("rate limit") ||
-    normalized.includes("throttle") ||
-    normalized.includes("too many requests")
-  ) {
-    return {
-      status: "failed",
-      failureCategory: "TEMPORARY",
-    };
-  }
-
-  if (
-    normalized.includes("not approved to access the customer object") ||
-    normalized.includes("protected customer data") ||
-    normalized.includes("access_denied") ||
-    normalized.includes("customer") && normalized.includes("not found") ||
-    normalized.includes("権限") ||
-    normalized.includes("見つかりません") ||
-    normalized.includes("通貨") ||
-    normalized.includes("currency")
-  ) {
-    return {
-      status: "failed",
-      failureCategory: "PERMANENT",
-    };
-  }
-
-  return {
-    status: "unknown",
-    failureCategory: "UNKNOWN",
-  };
-}
-
-function calculateOrderPaidGrantAmount({
-  orderTotalAmount,
-  grantRateNumerator,
-  grantRateDenominator,
-}: {
-  orderTotalAmount: string;
-  grantRateNumerator: number;
-  grantRateDenominator: number;
-}) {
-  const parsedOrderTotalAmount = Number(orderTotalAmount);
-
-  if (!Number.isFinite(parsedOrderTotalAmount) || parsedOrderTotalAmount <= 0) {
-    throw new Error("注文金額は 0 より大きい数値で入力してください。");
-  }
-
-  return Math.floor((parsedOrderTotalAmount * grantRateNumerator) / grantRateDenominator);
 }
 
 async function buildOrderPaidGrantPreview({
@@ -505,7 +414,7 @@ async function createManualGrantLog({
   reason,
 }: {
   shop: string;
-  customer: CustomerReference;
+  customer: CustomerMatch;
   transaction: {
     id: string;
     amount: Money;
@@ -660,38 +569,6 @@ function shiftMonthKey(monthKey: string, deltaMonths: number) {
   const monthIndex = Number(monthText) - 1;
   const shifted = new Date(Date.UTC(year, monthIndex + deltaMonths, 1));
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function buildOrderPaidRetryWindow(now = new Date()) {
-  const retryEligibleUntil = new Date(now);
-  retryEligibleUntil.setUTCDate(retryEligibleUntil.getUTCDate() + ORDER_PAID_RETRY_WINDOW_DAYS);
-
-  const nextRetryAt = new Date(now);
-  nextRetryAt.setUTCHours(nextRetryAt.getUTCHours() + ORDER_PAID_AUTO_RETRY_INTERVAL_HOURS);
-
-  return {
-    retryEligibleUntil,
-    nextRetryAt,
-  };
-}
-
-function parseGrantLockPayload(payloadJson: string | null) {
-  if (!payloadJson) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(payloadJson) as Record<string, unknown>;
-    if (
-      typeof parsed.orderId === "string" &&
-      typeof parsed.customerId === "string" &&
-      typeof parsed.orderTotalAmount === "string"
-    ) {
-      return parsed;
-    }
-  } catch {
-    return null;
-  }
 }
 
 function getManualGrantDayRange(now = new Date()) {
@@ -1225,10 +1102,7 @@ async function finalizeFailedOrderPaidLock({
     status: classification.status,
     failureCategory: classification.failureCategory,
     lastErrorMessage: message,
-    retryEligibleUntil:
-      classification.failureCategory === "UNKNOWN" || classification.failureCategory === "TEMPORARY"
-        ? retryWindow.retryEligibleUntil
-        : retryWindow.retryEligibleUntil,
+    retryEligibleUntil: retryWindow.retryEligibleUntil,
     nextRetryAt:
       classification.failureCategory === "TEMPORARY" ? retryWindow.nextRetryAt : null,
     retryCount,
@@ -1965,97 +1839,76 @@ export async function getCustomerStoreCreditSummary({
   };
 }
 
-export async function issueManualStoreCredit({
+async function issueManualStoreCreditForCustomer<Customer extends CustomerMatch>({
   admin,
   shop,
   actor,
-  customerEmail,
+  customer,
+  customerEmailFallback,
   amount,
   currencyCode,
   expiresInDays,
   notifyCustomer,
   reason,
+}: Omit<ManualGrantRequest, "customerEmail"> & {
+  actor: ManualGrantActor;
+  customer: Customer;
+  customerEmailFallback?: string;
+}) {
+  await assertManualGrantWithinLimits({
+    shop,
+    customerId: customer.id,
+    amount,
+  });
+
+  const transaction = await creditStoreCreditAccount({
+    admin,
+    customerId: customer.id,
+    amount,
+    currencyCode,
+    expiresInDays,
+  });
+
+  await createManualGrantLog({
+    shop,
+    customer,
+    transaction,
+    actor,
+    customerEmailFallback,
+    notifyCustomer,
+    reason,
+  });
+
+  return { customer, transaction };
+}
+
+export async function issueManualStoreCredit({
+  customerEmail,
+  ...request
 }: ManualGrantRequest & { actor: ManualGrantActor }) {
-  const customer = await findCustomerByEmail(admin, customerEmail);
+  const customer = await findCustomerByEmail(request.admin, customerEmail);
 
   if (!customer) {
     throw new Error("該当する顧客が見つかりません。メールアドレスを確認してください。");
   }
 
-  await assertManualGrantWithinLimits({
-    shop,
-    customerId: customer.id,
-    amount,
-  });
-
-  const transaction = await creditStoreCreditAccount({
-    admin,
-    customerId: customer.id,
-    amount,
-    currencyCode,
-    expiresInDays,
-  });
-
-  await createManualGrantLog({
-    shop,
+  return issueManualStoreCreditForCustomer({
+    ...request,
     customer,
-    transaction,
-    actor,
     customerEmailFallback: customerEmail,
-    notifyCustomer,
-    reason,
   });
-
-  return {
-    customer,
-    transaction,
-  };
 }
 
 export async function issueManualStoreCreditByCustomerId({
-  admin,
-  shop,
-  actor,
   customerId,
-  amount,
-  currencyCode,
-  expiresInDays,
-  notifyCustomer,
-  reason,
+  ...request
 }: ManualGrantByCustomerIdRequest & { actor: ManualGrantActor }) {
-  await assertManualGrantWithinLimits({
-    shop,
-    customerId,
-    amount,
-  });
-
-  const transaction = await creditStoreCreditAccount({
-    admin,
-    customerId,
-    amount,
-    currencyCode,
-    expiresInDays,
-  });
-
-  await createManualGrantLog({
-    shop,
+  return issueManualStoreCreditForCustomer({
+    ...request,
     customer: {
       id: customerId,
       displayName: null,
       defaultEmailAddress: null,
     },
-    transaction,
-    actor,
-    notifyCustomer,
-    reason,
   });
-
-  return {
-    customer: {
-      id: customerId,
-      displayName: null,
-      defaultEmailAddress: null,
-    },
-    transaction,
-  };
 }

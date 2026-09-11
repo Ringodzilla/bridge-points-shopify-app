@@ -78,7 +78,11 @@ module.exports = {
 
     // Keep pure domain rules independent from HTTP, persistence, and Shopify APIs.
     {
-      files: ["app/lib/billing.ts", "app/lib/store-credit.ts"],
+      files: [
+        "app/lib/billing.ts",
+        "app/lib/store-credit.ts",
+        "app/lib/order-paid.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",

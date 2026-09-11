@@ -10,7 +10,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
-      include: ["app/lib/billing.ts", "app/lib/store-credit.ts"],
+      include: [
+        "app/lib/billing.ts",
+        "app/lib/store-credit.ts",
+        "app/lib/order-paid.ts",
+      ],
       thresholds: {
         statements: 100,
         branches: 100,

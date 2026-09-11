@@ -4,6 +4,7 @@ import {
   MANUAL_GRANT_DAILY_CUSTOMER_LIMIT,
   MANUAL_GRANT_MAX_AMOUNT,
   validateManualGrantForm,
+  requireManualGrantActor,
 } from "../lib/store-credit";
 import { getBridgePointsBillingGate } from "../lib/billing.server";
 import {
@@ -11,23 +12,6 @@ import {
   issueManualStoreCreditByCustomerId,
 } from "../lib/store-credit.server";
 import { authenticate } from "../shopify.server";
-
-function requireManualGrantActor(session: {
-  isOnline?: boolean;
-  userId?: bigint | number | null;
-  email?: string | null;
-}) {
-  if (!session.isOnline || !session.userId || !session.email?.trim()) {
-    throw new Error(
-      "手動付与を実行するには、Shopify 管理画面のスタッフとしてログインし直してください。",
-    );
-  }
-
-  return {
-    staffUserId: String(session.userId),
-    staffEmail: session.email.trim(),
-  };
-}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { cors } = await authenticate.admin(request);
